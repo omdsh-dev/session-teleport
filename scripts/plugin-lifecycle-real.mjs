@@ -7,6 +7,10 @@ import { pathToFileURL } from "node:url";
 import { runPluginLifecycle, TELEPORT_PACKAGE } from "../dist/plugin-lifecycle.js";
 
 const dshBin = requiredPath("DSH_TELEPORT_TEST_DSH_BIN");
+// Cross-release upgrades must install the previous pin under its own host.
+// The target host must never be asked to waive the old version gate.
+const previousBin = process.env.DSH_TELEPORT_TEST_PREVIOUS_DSH_BIN
+  ? requiredPath("DSH_TELEPORT_TEST_PREVIOUS_DSH_BIN") : dshBin;
 const fromRevision = requiredRevision("DSH_TELEPORT_TEST_FROM_REVISION");
 const toRevision = requiredRevision("DSH_TELEPORT_TEST_TO_REVISION");
 if (fromRevision === toRevision) throw new Error("lifecycle test revisions must differ");
@@ -33,9 +37,15 @@ const common = {
 
 try {
   await mkdir(dshHome, { recursive: true, mode: 0o700 });
-  if (peerSpecs !== undefined) await installPeers(peerSpecs);
+  const previous = { ...common, dshArgsPrefix: [previousBin] };
+  if (previousBin === dshBin) {
+    await installPeers(peerSpecs);
+  } else {
+    // Use the old profile manager first, before installing the new peers.
+    runDsh(["plugin", "--profile", profile, "install", "--ignore-scripts"], previousBin);
+  }
   const install = await runPluginLifecycle({
-    ...common,
+    ...previous,
     action: "install",
     revision: fromRevision,
     apply: true,
@@ -46,9 +56,13 @@ try {
 
   await mkdir(credentialDir, { recursive: true, mode: 0o700 });
   await writeFile(sentinel, "preserve", { mode: 0o600 });
-  const beforeDoctor = await runPluginLifecycle({ ...common, action: "doctor", offline: true });
+  const beforeDoctor = await runPluginLifecycle({ ...previous, action: "doctor", offline: true });
   assertNoFailures(beforeDoctor.checks, "pre-upgrade doctor");
 
+  if (previousBin !== dshBin) {
+    // Stage the new peers for the same transaction as the new adapter.
+    await writePeerManifest(peerSpecs);
+  }
   const upgrade = await runPluginLifecycle({
     ...common,
     action: "upgrade",
@@ -120,6 +134,11 @@ async function profileManifest(home, profile) {
 
 async function installPeers(specs) {
   runDsh(["plugin", "--profile", profile, "install", "--ignore-scripts"]);
+  await writePeerManifest(specs);
+  runDsh(["plugin", "--profile", profile, "install", "--ignore-scripts"]);
+}
+
+async function writePeerManifest(specs) {
   const manifestPath = join(dshHome, "profiles", profile, "package.json");
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   manifest.dependencies = {
@@ -127,11 +146,10 @@ async function installPeers(specs) {
     ...specs,
   };
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-  runDsh(["plugin", "--profile", profile, "install", "--ignore-scripts"]);
 }
 
-function runDsh(args) {
-  const result = spawnSync(process.execPath, [dshBin, ...args], {
+function runDsh(args, bin = dshBin) {
+  const result = spawnSync(process.execPath, [bin, ...args], {
     env: environment,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],

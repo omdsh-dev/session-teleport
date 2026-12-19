@@ -84,7 +84,7 @@ turn 完成并停止对应 profile，再重启；不要把它当成对运行中 
 
 ## 运行服务
 
-需要 Node.js 22.19+ 和 PostgreSQL：
+需要 Node.js `^24.22.3 || >=26.13.1` 和 PostgreSQL：
 
 ```bash
 pnpm install --frozen-lockfile --ignore-scripts

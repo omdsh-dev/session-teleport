@@ -287,7 +287,7 @@ async function doctor(
   checks.push({
     name: "node",
     status: nodeVersionSupported(process.versions.node) ? "pass" : "fail",
-    detail: `Node.js ${process.versions.node}; requires 22.19+ or 24+`,
+    detail: `Node.js ${process.versions.node}; requires ^24.22.3 or >=26.13.1`,
   });
 
   try {
@@ -838,10 +838,10 @@ function assertNoFailedChecks(checks: readonly LifecycleCheck[]): void {
 }
 
 function nodeVersionSupported(version: string): boolean {
-  const [majorValue, minorValue] = version.split(".");
-  const major = Number(majorValue);
-  const minor = Number(minorValue);
-  return (major === 22 && minor >= 19) || major >= 24;
+  const [major, minor, patch] = version.split(".").map(Number);
+  if (major === undefined || minor === undefined || patch === undefined) return false;
+  if (major === 24) return minor > 22 || (minor === 22 && patch >= 3);
+  return major > 26 || (major === 26 && (minor > 13 || (minor === 13 && patch >= 1)));
 }
 
 function resolveDshHome(

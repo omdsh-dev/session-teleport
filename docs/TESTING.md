@@ -121,12 +121,14 @@ DSH plugin manager against two real commit pins:
 
 ```bash
 DSH_TELEPORT_TEST_DSH_BIN=/absolute/path/to/built/dsh/bin.js \
+DSH_TELEPORT_TEST_PREVIOUS_DSH_BIN=/path/to/0.2.0-rc.1/lib/bin.js \
 DSH_TELEPORT_TEST_FROM_REVISION=<previous-full-sha> \
 DSH_TELEPORT_TEST_TO_REVISION=<candidate-full-sha> \
   pnpm test:lifecycle:real
 ```
 
-This uses a disposable `DSH_HOME`, installs the previous revision, runs offline
+For two pins on the same host, omit `DSH_TELEPORT_TEST_PREVIOUS_DSH_BIN`.
+The previous host installs its own pin in a disposable `DSH_HOME`, runs offline
 doctor, upgrades to the candidate, verifies the exact profile dependency and
 effective config, uninstalls, and confirms local credentials survive. DSH
 compatibility is supplied by npm package versions; only the Teleport plugin
