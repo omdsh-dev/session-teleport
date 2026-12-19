@@ -41,9 +41,9 @@ install does not need to execute repository build scripts. Installation alone
 is fail-safe: the bundle leaves the base JSONL authority enabled and inserts a
 disabled Teleport adapter after the base bundles.
 
-The published-package compatibility baseline is Cordis `4.0.4` with DSH
-Session, Session Persistence and Session Persistence JSONL `0.2.0-rc.1`.
-This targets DSH `0.2.0-rc.1` (`next`, a prerelease as of 2026-09-28).
+The published-package compatibility baseline is Cordis `4.2.1` with DSH
+Session, Session Persistence and Session Persistence JSONL `0.3.0-rc.4`.
+This targets DSH `0.3.0-rc.4` (`next`, a prerelease as of 2026-12-19).
 Development checks compile against these pinned public packages; no DSH source
 checkout or generated package snapshot is used by the adapter typecheck.
 

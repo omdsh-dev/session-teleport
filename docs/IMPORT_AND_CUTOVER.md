@@ -110,4 +110,4 @@ include a seeded session's inherited count; a changed boundary is a conflict.
 Unseeded zero counts are normalized away to preserve older bundle digests.
 Empty sessions can be imported and rolled back before any subsequent mutation.
 Import preserves historical data verbatim; it does not upgrade a retired DSH
-format or invent missing fork metadata. The 0.2 adapter refuses those logs.
+format or invent missing fork metadata. The 0.3 adapter refuses those logs.

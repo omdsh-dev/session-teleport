@@ -35,7 +35,7 @@ export interface SessionPersistenceTeleportDependencies {
   credentialStore?: WriterCredentialStore;
 }
 
-/** DSH 0.2 handle-based persistence over the PostgreSQL authority. */
+/** DSH 0.3 handle-based persistence over the PostgreSQL authority. */
 export class SessionPersistenceTeleport extends SessionPersistence {
   static inject = ["sessions"];
   override readonly name = "session-persistence-teleport";

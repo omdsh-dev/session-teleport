@@ -4,7 +4,8 @@ import {
 } from "./source-capture.js";
 async function apply(ctx, config) {
   const source = ctx.sessionPersistence;
-  const sourceBackend = source.name ?? "unknown";
+  const service = source.name;
+  const sourceBackend = service === "sessionPersistence" ? source.constructor?.name === "JsonlSessionPersistence" ? "session-persistence-jsonl" : source.constructor?.name === "SessionPersistenceTeleport" ? "session-persistence-teleport" : "unknown" : service ?? "unknown";
   let result;
   try {
     if (sourceBackend === "session-persistence-teleport") {

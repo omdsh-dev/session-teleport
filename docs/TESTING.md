@@ -17,7 +17,7 @@ package gate rejects `.npmrc` from the tarball.
 
 The tests cover:
 
-- real DSH 0.2 handles and SessionStore event/flush routing, local writer locks,
+- real DSH 0.3 handles and SessionStore event/flush routing, local writer locks,
   read access, closure, aborts, handoff fencing and response-loss retries;
 - real JSONL fork export/import with the inherited boundary and format 4 restore;
 - authority CAS, fencing, handoff, idempotent admin recovery, audit and exact event replay;
@@ -33,8 +33,8 @@ The tests cover:
   redaction and credential preservation across uninstall.
 
 `pnpm typecheck:adapter` strictly checks the adapter and public entry point
-against pinned published development packages: Cordis `4.0.4`, plus DSH
-Session, Session Persistence and Session Persistence JSONL `0.2.0-rc.1`.
+against pinned published development packages: Cordis `4.2.1`, plus DSH
+Session, Session Persistence and Session Persistence JSONL `0.3.0-rc.4`.
 `pnpm build` uses those real package types to regenerate declarations,
 JavaScript and source maps in `dist/`; it does not use a DSH source checkout or
 package snapshot. Repository installs use committed build output and deliberately
@@ -70,7 +70,7 @@ capture probe loads a temporary absolute `file://` export overlay, executes the
 public `capture` CLI and verifies the exact bundle. Both remove their fixtures.
 No DSH package, fixture or snapshot is copied into this repository.
 
-CI installs the official DSH `0.2.0-rc.1` CLI and runs these probes, the PostgreSQL
+CI installs the official DSH `0.3.0-rc.4` CLI and runs these probes, the PostgreSQL
 recovery and migration gates below, and the local profile lifecycle check. Its
 PostgreSQL 17 service is disposable; integration files run sequentially to avoid
 concurrent first-time schema initialization.
@@ -101,10 +101,10 @@ DSH CLI plus the pinned published baseline package specs:
 
 ```bash
 DSH_TELEPORT_TEST_DSH_BIN=/absolute/path/to/dsh/bin.js \
-DSH_TELEPORT_TEST_SESSION_SPEC=0.2.0-rc.1 \
-DSH_TELEPORT_TEST_SESSION_PERSISTENCE_SPEC=0.2.0-rc.1 \
-DSH_TELEPORT_TEST_JSONL_SPEC=0.2.0-rc.1 \
-DSH_TELEPORT_TEST_CORDIS_SPEC=4.0.4 \
+DSH_TELEPORT_TEST_SESSION_SPEC=0.3.0-rc.4 \
+DSH_TELEPORT_TEST_SESSION_PERSISTENCE_SPEC=0.3.0-rc.4 \
+DSH_TELEPORT_TEST_JSONL_SPEC=0.3.0-rc.4 \
+DSH_TELEPORT_TEST_CORDIS_SPEC=4.2.1 \
   pnpm test:lifecycle:local
 ```
 
@@ -121,12 +121,14 @@ DSH plugin manager against two real commit pins:
 
 ```bash
 DSH_TELEPORT_TEST_DSH_BIN=/absolute/path/to/built/dsh/bin.js \
+DSH_TELEPORT_TEST_PREVIOUS_DSH_BIN=/path/to/0.2.0-rc.1/lib/bin.js \
 DSH_TELEPORT_TEST_FROM_REVISION=<previous-full-sha> \
 DSH_TELEPORT_TEST_TO_REVISION=<candidate-full-sha> \
   pnpm test:lifecycle:real
 ```
 
-This uses a disposable `DSH_HOME`, installs the previous revision, runs offline
+For two pins on the same host, omit `DSH_TELEPORT_TEST_PREVIOUS_DSH_BIN`.
+The previous host installs its own pin in a disposable `DSH_HOME`, runs offline
 doctor, upgrades to the candidate, verifies the exact profile dependency and
 effective config, uninstalls, and confirms local credentials survive. DSH
 compatibility is supplied by npm package versions; only the Teleport plugin

@@ -29,9 +29,11 @@ it.skipIf(dshBin === undefined)("boots the packaged adapter inside the real DSH 
       dependencies: {}, dsh: { profile: { bundles: [] } } }));
     await writeFile(probe, `
 import { writeFile } from "node:fs/promises";
+import { createLiveSession, MemorySessionDataService } from "${import.meta.resolve("@deepseek-ai/dsh-agent-loop-testkit")}";
 export const inject = ["sessions", "sessionPersistence"];
 export async function apply(ctx) {
-  const session = ctx.sessions.create();
+  await ctx.plugin(MemorySessionDataService);
+  const session = await createLiveSession(ctx, { id: "teleport-loader-test" });
   const handle = await ctx.sessionPersistence.create(session.header);
   try {
     session.append("turn/start", { turn: 1 });
@@ -45,7 +47,7 @@ export async function apply(ctx) {
     await writeFile(join(profile, "cordis.patch.yml"), [
       "- insert:",
       "    - id: sessions",
-      "      name: '@deepseek-ai/dsh-session'",
+      "      name: '@deepseek-ai/dsh-session-store'",
       "    - id: session-persistence-teleport",
       `      name: '${new URL("../dist/dsh-adapter.js", import.meta.url).href}'`,
       "      config:",

@@ -25,7 +25,7 @@ const lifecycleGuide = await readFile(
 );
 
 assert(packageJson.private === true, "package.json must retain private: true");
-assert(packageJson.version === "0.7.0-rc.1", "release version must match the DSH 0.2 adapter candidate");
+assert(packageJson.version === "0.8.0-rc.1", "release version must match the DSH 0.3 adapter candidate");
 assert(
   packageJson.license === "BSD-3-Clause",
   "package.json license must be BSD-3-Clause",
@@ -68,9 +68,9 @@ assert(
   ".npmrc must contain only the approved registry template",
 );
 const baselines = {
-  "@deepseek-ai/cordis": ["4.0.4", "~4.0.4"],
-  "@deepseek-ai/dsh-session": ["0.2.0-rc.1", "0.2.0-rc.1"],
-  "@deepseek-ai/dsh-session-persistence": ["0.2.0-rc.1", "0.2.0-rc.1"],
+  "@deepseek-ai/cordis": ["4.2.1", "~4.2.1"],
+  "@deepseek-ai/dsh-session": ["0.3.0-rc.4", "0.3.0-rc.4"],
+  "@deepseek-ai/dsh-session-persistence": ["0.3.0-rc.4", "0.3.0-rc.4"],
 };
 for (const [name, [development, peer]] of Object.entries(baselines)) {
   assert(
@@ -85,7 +85,7 @@ for (const [name, [development, peer]] of Object.entries(baselines)) {
 assert(
   packageJson.devDependencies?.[
     "@deepseek-ai/dsh-session-persistence-jsonl"
-  ] === "0.2.0-rc.1",
+  ] === "0.3.0-rc.4",
   "JSONL development baseline changed",
 );
 const workshop = packageJson.dshWorkshop;

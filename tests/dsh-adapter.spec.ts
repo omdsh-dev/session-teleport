@@ -2,11 +2,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Context } from "@deepseek-ai/cordis";
-import { Session, SessionStore, SessionId, SessionSeq, SESSION_FORMAT_VERSION,
+import { createLiveSession, MemorySessionDataService, replaySessionFixture } from "@deepseek-ai/dsh-agent-loop-testkit";
+import { SessionStore } from "@deepseek-ai/dsh-session-store";
+import { SessionId, SessionLogOffset, SessionSeq, SESSION_FORMAT_VERSION,
   type SessionHeader, type SessionEvent } from "@deepseek-ai/dsh-session";
 import { SessionAlreadyExistsError, SessionAlreadyOwnedError, SessionHandleClosedError,
   SessionReadOnlyError, SessionOwnershipLostError, SessionFormatUnsupportedError } from "@deepseek-ai/dsh-session-persistence";
-import JsonlPersistence from "@deepseek-ai/dsh-session-persistence-jsonl";
+import { JsonlSessionPersistence as JsonlPersistence } from "@deepseek-ai/dsh-session-persistence-jsonl";
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { SessionPersistenceTeleport } from "../src/dsh-adapter.js";
 import { TeleportAuthority } from "../src/authority.js";
@@ -21,7 +23,7 @@ const id = SessionId("adapter-session");
 const header: SessionHeader = { id, version: SESSION_FORMAT_VERSION, createdAt: 1, isSeeded: false };
 const event = (seq: number): SessionEvent => ({ type: "turn/start", seq: SessionSeq(seq), time: seq + 1, data: { turn: seq } });
 
-describe("DSH 0.2 handle contract over HTTP authority", () => {
+describe("DSH 0.3 handle contract over HTTP authority", () => {
   let database: PgliteDatabase;
   let app: RunningTeleportServer;
   let root: string;
@@ -49,6 +51,7 @@ describe("DSH 0.2 handle contract over HTTP authority", () => {
   });
   function setup(deviceId: string, store = new MemoryWriterCredentialStore()) {
     const context = new Context();
+    new MemorySessionDataService(context);
     new SessionStore(context);
     const persistence = new SessionPersistenceTeleport(context, {
       baseUrl: "http://unused.invalid", deviceId, credentialDir: join(root, deviceId),
@@ -92,7 +95,7 @@ describe("DSH 0.2 handle contract over HTTP authority", () => {
 
   it("routes real SessionStore events and flush, retaining an exact response-loss batch", async () => {
     const writer = await backend.create(header);
-    const session = ctx.sessions.create(id, { meta: { createdAt: 1 } });
+    const session = await createLiveSession(ctx, { id, meta: { createdAt: 1 } });
     const append = client.append.bind(client);
     const spy = vi.spyOn(client, "append").mockImplementationOnce(async (request) => {
       await append(request);
@@ -110,7 +113,7 @@ describe("DSH 0.2 handle contract over HTTP authority", () => {
 
   it("drains accepted live events on Cordis disposal and releases the OS writer lock", async () => {
     await backend.create(header);
-    const session = ctx.sessions.create(id, { meta: { createdAt: 1 } });
+    const session = await createLiveSession(ctx, { id, meta: { createdAt: 1 } });
     session.append("turn/start", { turn: 1 });
     await ctx.fiber.dispose();
     expect((await client.snapshot(id)).events).toHaveLength(1);
@@ -121,7 +124,7 @@ describe("DSH 0.2 handle contract over HTTP authority", () => {
 
   it("finishes a durability barrier when cancellation arrives after its write starts", async () => {
     const writer = await backend.create(header);
-    const session = ctx.sessions.create(id, { meta: { createdAt: 1 } });
+    const session = await createLiveSession(ctx, { id, meta: { createdAt: 1 } });
     const controller = new AbortController();
     const append = client.append.bind(client);
     vi.spyOn(client, "append").mockImplementationOnce(async (request) => {
@@ -137,7 +140,7 @@ describe("DSH 0.2 handle contract over HTTP authority", () => {
 
   it("pauses automatic writes after failure until an explicit flush retries the retained batch", async () => {
     const writer = await backend.create(header);
-    const session = ctx.sessions.create(id, { meta: { createdAt: 1 } });
+    const session = await createLiveSession(ctx, { id, meta: { createdAt: 1 } });
     const spy = vi.spyOn(client, "append").mockRejectedValueOnce(new Error("temporary network failure"));
     session.append("turn/start", { turn: 1 });
     await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
@@ -172,13 +175,17 @@ describe("DSH 0.2 handle contract over HTTP authority", () => {
 
   it("preserves a real JSONL fork's inherited cut through export, import, and restore", async () => {
     const jsonlContext = new Context();
-    new SessionStore(jsonlContext);
+    await jsonlContext.plugin(MemorySessionDataService);
+    await jsonlContext.plugin(SessionStore);
     contexts.push(jsonlContext);
     const jsonl = new JsonlPersistence(jsonlContext, { root: join(root, "jsonl") });
-    const parent = jsonlContext.sessions.create(SessionId("parent"));
+    const parent = await createLiveSession(jsonlContext, { id: SessionId("parent") });
     parent.append("turn/start", { turn: 1 });
     parent.append("turn/end", { turn: 1, reason: { kind: "completed" } });
-    const child = jsonlContext.sessions.fork(parent, SessionSeq(1), SessionId("fork"));
+    const child = await createLiveSession(jsonlContext, {
+      id: SessionId("fork"), seed: parent.snapshotEvents(),
+      inheritedEventCount: SessionLogOffset(2), meta: { isSeeded: true },
+    });
     const handle = await jsonl.create(child.header, { inheritedEventCount: child.inheritedEventCount });
     await handle.append(child.snapshotEvents());
     await handle.flush();
@@ -191,7 +198,10 @@ describe("DSH 0.2 handle contract over HTTP authority", () => {
     const restored = await backend.open(child.id, "write");
     expect(restored.inheritedEventCount).toBe(child.inheritedEventCount);
     const read = await restored.read();
-    expect(Session.fromRestore(child.id, [...read.events], restored.header, restored.inheritedEventCount, read.eventState).inheritedEventCount).toBe(2);
+    expect(replaySessionFixture(ctx, {
+      id: child.id, events: read.events, header: restored.header,
+      inheritedEventCount: restored.inheritedEventCount, eventState: read.eventState,
+    }).inheritedEventCount).toBe(2);
     await restored.close();
   });
 
