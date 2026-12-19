@@ -28,7 +28,14 @@ export async function apply(
   config: SourceExportPluginConfig,
 ): Promise<void> {
   const source = ctx.sessionPersistence;
-  const sourceBackend = source.name ?? "unknown";
+  // rc.4 exposes the shared Cordis service key here. Only map known
+  // implementations. Never report an arbitrary class name in capture output.
+  const service = source.name;
+  const sourceBackend = service === "sessionPersistence"
+    ? source.constructor?.name === "JsonlSessionPersistence" ? "session-persistence-jsonl"
+      : source.constructor?.name === "SessionPersistenceTeleport" ? "session-persistence-teleport"
+      : "unknown"
+    : service ?? "unknown";
   let result: SessionCaptureResult;
   try {
     if (sourceBackend === "session-persistence-teleport") {

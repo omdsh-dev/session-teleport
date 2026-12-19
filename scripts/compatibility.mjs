@@ -14,10 +14,10 @@ export function peerSpecs() {
   // Keep one matching host closure for adapter imports in either smoke test.
   const version = manifest.devDependencies["@deepseek-ai/dsh-session"];
   return {
-    ...Object.fromEntries(["dsh-scope", "dsh-invariants", "dsh-attachment", "dsh-brand",
+    ...Object.fromEntries(["dsh-scope", "dsh-session-store", "dsh-attachment", "dsh-brand",
       "dsh-llm", "dsh-timeout", "dsh-typert-protocol"].map((name) => [`@deepseek-ai/${name}`, version])),
-    "@deepseek-ai/cordis-plugin-include": "1.0.9",
-    "@deepseek-ai/cordis-plugin-loader": "1.0.5",
+    "@deepseek-ai/cordis-plugin-include": "1.2.1",
+    "@deepseek-ai/cordis-plugin-loader": "1.2.1",
     ...primary,
   };
 }
